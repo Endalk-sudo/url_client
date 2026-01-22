@@ -30,7 +30,7 @@ const Logo = ({ className = 'w-10 h-10 mr-3 inline' }) => {
 
 const Navbar = () => {
     return (
-        <nav className="w-full p-5 flex justify-between items-center  ">
+        <nav className="w-full p-5 flex justify-between items-center shadow ">
             <div className="text-2xl font-bold">
                 <Logo /> SnapLink
             </div>
