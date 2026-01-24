@@ -1,4 +1,6 @@
 import Button from '@mui/material/Button';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthProvider';
 
 const Logo = ({ className = 'w-10 h-10 mr-3 inline' }) => {
     return (
@@ -29,12 +31,28 @@ const Logo = ({ className = 'w-10 h-10 mr-3 inline' }) => {
 };
 
 const Navbar = () => {
+    const { logout, setLoading } = useAuth();
+
+    const handleLogout = async () => {
+        try {
+            setLoading(true);
+            const res = await logout();
+            console.log('res', res);
+        } catch (error) {
+            console.log('error', error);
+        } finally {
+            setLoading(false);
+        }
+    };
+
     return (
-        <nav className="w-full p-5 flex justify-between items-center shadow ">
+        <nav className="w-full p-5 flex justify-between items-center shadow-md ">
             <div className="text-2xl font-bold">
-                <Logo /> SnapLink
+                <Link to="/">
+                    <Logo /> SnapLink
+                </Link>
             </div>
-            <Button variant="contained" size="medium">
+            <Button variant="contained" size="medium" onClick={handleLogout}>
                 Logout
             </Button>
         </nav>

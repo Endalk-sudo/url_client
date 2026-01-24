@@ -4,6 +4,8 @@ import Dashboard from './pages/Dashboard';
 import Navbar from './components/Navbar';
 import CreateModal from './components/CreateModal';
 import { useModal } from './contexts/ModalProvider';
+import Login from './auth/Login';
+import Register from './auth/Register';
 
 const App = () => {
     const { isModalOpen } = useModal();
@@ -15,6 +17,8 @@ const App = () => {
                 <Routes>
                     <Route path="/" element={<Home />} />
                     <Route path="/dashboard" element={<Dashboard />} />
+                    <Route path="/login" element={<Login />} />
+                    <Route path="/register" element={<Register />} />
                 </Routes>
                 {isModalOpen && <CreateModal />}
             </section>

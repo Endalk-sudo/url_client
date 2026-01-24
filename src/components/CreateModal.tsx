@@ -1,6 +1,6 @@
 import TextField from '@mui/material/TextField';
 import Button from '@mui/material/Button';
-import { FiX } from 'react-icons/fi';
+import { FiX, FiLink } from 'react-icons/fi';
 import { useModal } from '../contexts/ModalProvider';
 import type React from 'react';
 
@@ -13,25 +13,30 @@ const CreateModal = () => {
     };
 
     return (
-        <section className="fixed top-0 right-0 left-0 bottom-0 bg-[rgba(0,0,0,0.3)] z-50 flex justify-center items-center shadow-4xl">
-            <div className="opacity-100 text-black bg-white p-20 rounded-2xl sm:w-2xl h-50 flex flex-col justify-center gap-6 relative">
+        <section className="fixed inset-0 bg-[rgba(0,0,0,0.4)] z-50 flex justify-center items-center">
+            <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-xl w-full max-w-md flex flex-col gap-4 relative">
                 <button
-                    className="absolute top-4 right-4 cursor-pointer scale-160"
+                    className="absolute top-4 right-4 text-gray-500 hover:text-gray-700 text-xl cursor-pointer"
                     onClick={() => setIsModalOpen(false)}
                 >
                     <FiX />
                 </button>
-                <div className="text-2xl flex justify-center items-center gap-3">
-                    URL:{' '}
+                <h2 className="text-2xl font-bold text-center mb-4 flex items-center justify-center gap-2">
+                    <FiLink /> Create Short URL
+                </h2>
+                <div className="flex flex-col gap-2">
+                    <label className="text-sm font-medium text-gray-700">Enter Long URL</label>
                     <TextField
                         id="outlined-basic"
                         onChange={handleChange}
-                        label="Long-url"
+                        label="Long URL"
                         variant="outlined"
-                        className="w-2xl"
+                        fullWidth
                     />
                 </div>
-                <Button variant="contained">Create</Button>
+                <Button variant="contained" size="large" className="mt-4 bg-blue-600 hover:bg-blue-700">
+                    Create Short URL
+                </Button>
             </div>
         </section>
     );
