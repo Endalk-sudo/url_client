@@ -1,13 +1,29 @@
+/**
+ * Register.tsx
+ * 
+ * Registration page component for the URL shortener application.
+ * Handles new user account creation.
+ * 
+ * Features:
+ * - Form validation (name, email, password, confirm password)
+ * - Password visibility toggles
+ * - Password strength feedback
+ * - Error message display
+ * - Redirect to dashboard on success
+ */
+
 import TextField from '@mui/material/TextField';
 import Button from '@mui/material/Button';
-import { Link } from 'react-router-dom';
-import { FiUser } from 'react-icons/fi';
+import CircularProgress from '@mui/material/CircularProgress';
+import { Link, useNavigate } from 'react-router-dom';
+import { FiUser, FiMail, FiLock, FiUserPlus } from 'react-icons/fi';
 import React, { useState } from 'react';
-import { Visibility, VisibilityOff } from '@mui/icons-material'; // Icons for password toggle
+import { Visibility, VisibilityOff } from '@mui/icons-material';
 import InputAdornment from '@mui/material/InputAdornment';
 import IconButton from '@mui/material/IconButton';
 import { useAuth } from '../contexts/AuthProvider';
 
+// Form data structure
 interface FormDataType {
     name: string;
     email: string;
@@ -16,13 +32,18 @@ interface FormDataType {
 }
 
 const Register = () => {
-    const [formData, serFormData] = useState<FormDataType>({
+    const navigate = useNavigate();
+    const { register } = useAuth();
+
+    // Form state
+    const [formData, setFormData] = useState<FormDataType>({
         name: '',
         email: '',
         password: '',
         confirmPassword: '',
     });
 
+    // Validation error state
     const [errors, setErrors] = useState<FormDataType>({
         name: '',
         email: '',
@@ -30,54 +51,56 @@ const Register = () => {
         confirmPassword: '',
     });
 
+    // UI state
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-
-    const { register } = useAuth();
-
     const [apiError, setApiError] = useState('');
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
+    /**
+     * Handle input field changes
+     * Updates form data and clears relevant errors
+     */
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { value, name } = e.target;
+        setFormData((prev) => ({ ...prev, [name]: value }));
 
-        serFormData((prev: FormDataType) => ({ ...prev, [name]: value }));
-
+        // Clear field error when user starts typing
         if (errors[name as keyof FormDataType]) {
-            setErrors((prev: FormDataType) => ({
-                ...prev,
-                [name]: '',
-            }));
+            setErrors((prev) => ({ ...prev, [name]: '' }));
         }
+        
+        // Clear API error when user modifies form
+        setApiError('');
     };
 
+    /**
+     * Validate form before submission
+     * @returns boolean indicating if form is valid
+     */
     const validateForm = (): boolean => {
-        const newErrors = {
-            name: '',
-            email: '',
-            password: '',
-            confirmPassword: '',
-        };
-
+        const newErrors = { name: '', email: '', password: '', confirmPassword: '' };
         let isValid = true;
 
+        // Name validation
         if (!formData.name) {
             newErrors.name = 'Name is required';
             isValid = false;
         } else if (formData.name.length < 3) {
-            newErrors.name = 'Name has to greater then 3 character';
+            newErrors.name = 'Name must be at least 3 characters';
             isValid = false;
         }
 
-        // Validate Email
+        // Email validation
         if (!formData.email) {
             newErrors.email = 'Email is required';
             isValid = false;
         } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
-            newErrors.email = 'Email is invalid (e.g. user@test.com)';
+            newErrors.email = 'Please enter a valid email address';
             isValid = false;
         }
 
-        // Validate Password
+        // Password validation
         if (!formData.password) {
             newErrors.password = 'Password is required';
             isValid = false;
@@ -86,8 +109,12 @@ const Register = () => {
             isValid = false;
         }
 
-        if (formData.password !== formData.confirmPassword) {
-            newErrors.confirmPassword = 'Password does NOT match';
+        // Confirm password validation
+        if (!formData.confirmPassword) {
+            newErrors.confirmPassword = 'Please confirm your password';
+            isValid = false;
+        } else if (formData.password !== formData.confirmPassword) {
+            newErrors.confirmPassword = 'Passwords do not match';
             isValid = false;
         }
 
@@ -95,125 +122,200 @@ const Register = () => {
         return isValid;
     };
 
+    /**
+     * Handle form submission
+     * Validates form, calls register API, and handles response
+     */
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        console.log('clicked');
+        setApiError('');
 
-        if (validateForm()) {
-            console.log('form data ', formData);
+        // Validate before submitting
+        if (!validateForm()) {
+            return;
+        }
 
-            try {
-                const res = await register(formData.name, formData.email, formData.password, formData.confirmPassword);
-                console.log('server res: ', res);
-            } catch (error) {
-                console.log('server error', error);
+        setIsSubmitting(true);
+
+        try {
+            const result = await register(
+                formData.name, 
+                formData.email, 
+                formData.password, 
+                formData.confirmPassword
+            );
+
+            if (result.success) {
+                console.log('Registration successful');
+                navigate('/dashboard');
+            } else {
+                setApiError(result.msg || 'Registration failed. Please try again.');
             }
-        } else {
-            setApiError('user NOT found');
+        } catch (error) {
+            setApiError('An unexpected error occurred. Please try again.');
+        } finally {
+            setIsSubmitting(false);
         }
     };
 
     return (
-        <section className="min-h-screen flex justify-center items-center px-4">
+        <section className="min-h-screen flex justify-center items-center px-4 py-8 bg-gray-50">
             <form
-                className="bg-white flex flex-col gap-6 p-8 sm:p-10 rounded-3xl shadow-2xl w-full max-w-md"
+                className="bg-white flex flex-col gap-5 p-8 sm:p-10 rounded-3xl shadow-2xl w-full max-w-md"
                 onSubmit={handleSubmit}
             >
+                {/* Header */}
                 <div className="text-center">
-                    <FiUser className="text-4xl mx-auto mb-2 text-blue-600" />
-                    <h1 className="text-3xl font-bold text-gray-800">Register</h1>
-                </div>
-                {apiError && (
-                    <p className="text-center text-1xl text-red-600 font-bold p-1 bg-[#e72e2e2a] rounded">
-                        {apiError.toUpperCase()}
+                    <div className="w-16 h-16 mx-auto mb-4 bg-blue-100 rounded-full flex items-center justify-center">
+                        <FiUserPlus className="text-3xl text-blue-600" />
+                    </div>
+                    <h1 className="text-3xl font-bold text-gray-800">Create Account</h1>
+                    <p className="text-gray-500 text-sm mt-1">
+                        Join SnapLink to start shortening URLs
                     </p>
+                </div>
+
+                {/* API Error Message */}
+                {apiError && (
+                    <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
+                        <p className="text-center text-sm text-red-600 font-medium">
+                            {apiError}
+                        </p>
+                    </div>
                 )}
-                <div>
-                    <TextField
-                        label="Enter your Name"
-                        variant="outlined"
-                        fullWidth
-                        size="medium"
-                        name="name"
-                        error={!!errors.name}
-                        onChange={handleChange}
-                        helperText={errors.name}
-                    />
-                </div>
-                <div>
-                    <TextField
-                        label="Enter your email"
-                        variant="outlined"
-                        fullWidth
-                        size="medium"
-                        name="email"
-                        error={!!errors.email}
-                        onChange={handleChange}
-                        helperText={errors.email}
-                    />
-                </div>
 
-                <div>
-                    <TextField
-                        label="Password"
-                        variant="outlined"
-                        fullWidth
-                        size="medium"
-                        type={showPassword ? 'text' : 'password'}
-                        name="password"
-                        onChange={handleChange}
-                        error={!!errors.password}
-                        helperText={errors.password}
-                        InputProps={{
-                            endAdornment: (
-                                <InputAdornment position="end">
-                                    <IconButton
-                                        onClick={() => setShowPassword(!showPassword)}
-                                        edge="end"
-                                        aria-label="toggle password visibility"
-                                    >
-                                        {showPassword ? <VisibilityOff /> : <Visibility />}
-                                    </IconButton>
-                                </InputAdornment>
-                            ),
-                        }}
-                    />
-                </div>
+                {/* Name Field */}
+                <TextField
+                    label="Full Name"
+                    variant="outlined"
+                    fullWidth
+                    size="medium"
+                    name="name"
+                    autoComplete="name"
+                    value={formData.name}
+                    error={!!errors.name}
+                    onChange={handleChange}
+                    helperText={errors.name}
+                    InputProps={{
+                        startAdornment: (
+                            <InputAdornment position="start">
+                                <FiUser className="text-gray-400" />
+                            </InputAdornment>
+                        ),
+                    }}
+                />
 
-                <div>
-                    <TextField
-                        label="Confirm Password"
-                        variant="outlined"
-                        fullWidth
-                        size="medium"
-                        type={showConfirmPassword ? 'text' : 'password'}
-                        name="confirmPassword"
-                        onChange={handleChange}
-                        error={!!errors.confirmPassword}
-                        helperText={errors.confirmPassword}
-                        InputProps={{
-                            endAdornment: (
-                                <InputAdornment position="end">
-                                    <IconButton
-                                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                                        edge="end"
-                                        aria-label="toggle password visibility"
-                                    >
-                                        {showConfirmPassword ? <VisibilityOff /> : <Visibility />}
-                                    </IconButton>
-                                </InputAdornment>
-                            ),
-                        }}
-                    />
-                </div>
+                {/* Email Field */}
+                <TextField
+                    label="Email Address"
+                    variant="outlined"
+                    fullWidth
+                    size="medium"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    value={formData.email}
+                    error={!!errors.email}
+                    onChange={handleChange}
+                    helperText={errors.email}
+                    InputProps={{
+                        startAdornment: (
+                            <InputAdornment position="start">
+                                <FiMail className="text-gray-400" />
+                            </InputAdornment>
+                        ),
+                    }}
+                />
 
-                <Button variant="contained" size="large" className="bg-blue-600 hover:bg-blue-700" type="submit">
-                    Register
+                {/* Password Field */}
+                <TextField
+                    label="Password"
+                    variant="outlined"
+                    fullWidth
+                    size="medium"
+                    type={showPassword ? 'text' : 'password'}
+                    name="password"
+                    autoComplete="new-password"
+                    value={formData.password}
+                    onChange={handleChange}
+                    error={!!errors.password}
+                    helperText={errors.password || 'At least 6 characters'}
+                    InputProps={{
+                        startAdornment: (
+                            <InputAdornment position="start">
+                                <FiLock className="text-gray-400" />
+                            </InputAdornment>
+                        ),
+                        endAdornment: (
+                            <InputAdornment position="end">
+                                <IconButton 
+                                    onClick={() => setShowPassword(!showPassword)} 
+                                    edge="end"
+                                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                >
+                                    {showPassword ? <VisibilityOff /> : <Visibility />}
+                                </IconButton>
+                            </InputAdornment>
+                        ),
+                    }}
+                />
+
+                {/* Confirm Password Field */}
+                <TextField
+                    label="Confirm Password"
+                    variant="outlined"
+                    fullWidth
+                    size="medium"
+                    type={showConfirmPassword ? 'text' : 'password'}
+                    name="confirmPassword"
+                    autoComplete="new-password"
+                    value={formData.confirmPassword}
+                    onChange={handleChange}
+                    error={!!errors.confirmPassword}
+                    helperText={errors.confirmPassword}
+                    InputProps={{
+                        startAdornment: (
+                            <InputAdornment position="start">
+                                <FiLock className="text-gray-400" />
+                            </InputAdornment>
+                        ),
+                        endAdornment: (
+                            <InputAdornment position="end">
+                                <IconButton 
+                                    onClick={() => setShowConfirmPassword(!showConfirmPassword)} 
+                                    edge="end"
+                                    aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+                                >
+                                    {showConfirmPassword ? <VisibilityOff /> : <Visibility />}
+                                </IconButton>
+                            </InputAdornment>
+                        ),
+                    }}
+                />
+
+                {/* Submit Button */}
+                <Button 
+                    variant="contained" 
+                    size="large" 
+                    className="bg-blue-600 hover:bg-blue-700" 
+                    type="submit"
+                    disabled={isSubmitting}
+                >
+                    {isSubmitting ? (
+                        <span className="flex items-center gap-2">
+                            <CircularProgress size={20} color="inherit" />
+                            Creating Account...
+                        </span>
+                    ) : (
+                        'Create Account'
+                    )}
                 </Button>
-                <p className="text-center text-gray-500">
-                    Alredy have an account:{' '}
-                    <Link to="/login" className="text-blue-700 underline">
-                        Login
+
+                {/* Login Link */}
+                <p className="text-center text-gray-500 text-sm">
+                    Already have an account?{' '}
+                    <Link to="/login" className="text-blue-700 font-bold hover:underline">
+                        Sign In
                     </Link>
                 </p>
             </form>

@@ -1,1 +1,59 @@
-@import 'tailwindcss';
+/**
+ * Global CSS Styles
+ * 
+ * This file imports TailwindCSS and defines any custom global styles.
+ * TailwindCSS v4 automatically includes all utilities via the @import.
+ */
+
+/* Import TailwindCSS - includes base, components, and utilities */
+@import "tailwindcss";
+
+/* Custom global styles */
+:root {
+    /* Custom CSS variables for consistent theming */
+    --color-primary: #2563eb;
+    --color-primary-dark: #1d4ed8;
+    --color-success: #10b981;
+    --color-error: #ef4444;
+}
+
+/* Smooth scrolling for the entire page */
+html {
+    scroll-behavior: smooth;
+}
+
+/* Improve text rendering */
+body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+/* Focus styles for accessibility */
+*:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+/* Remove focus outline for mouse users */
+*:focus:not(:focus-visible) {
+    outline: none;
+}
+
+/* Custom scrollbar styling (optional, for webkit browsers) */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: #f1f5f9;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+}
