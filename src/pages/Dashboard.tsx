@@ -20,6 +20,7 @@ import UrlCard from '../components/UrlCard';
 import CreateModal from '../components/CreateModal';
 import { FiLink } from 'react-icons/fi';
 import { useEffect, useState, useCallback } from 'react';
+import toast from 'react-hot-toast';
 import api from '../services/api';
 
 // Type definition for URL data from backend
@@ -98,16 +99,19 @@ const Dashboard = () => {
         try {
             if (modalMode === 'create') {
                 await api.post('/url/create', { url });
+                toast.success('Short URL created!');
             } else if (modalMode === 'edit' && editingUrlId) {
                 await api.put(`/url/${editingUrlId}`, { url });
+                toast.success('URL updated!');
             }
             
             // On success
             setIsModalOpen(false);
             fetchUrls();
         } catch (err: any) {
-            console.error('Modal submission error:', err.response?.data?.message || err.message);
-            // TODO: Show error toast
+            const errorMsg = err.response?.data?.message || err.message;
+            console.error('Modal submission error:', errorMsg);
+            toast.error(errorMsg);
         } finally {
             setIsModalLoading(false);
         }
@@ -122,8 +126,10 @@ const Dashboard = () => {
         try {
             await api.delete(`/url/${id}`);
             setUrls(urls.filter((url) => url.url_id !== id));
+            toast.success('URL deleted');
         } catch (err: any) {
             console.error('Error deleting URL:', err);
+            toast.error('Failed to delete URL');
             fetchUrls();
         }
     };
@@ -137,8 +143,10 @@ const Dashboard = () => {
         
         try {
             await api.put(`/url/${id}/activate`, { isActive: newStatus });
+            toast.success(newStatus ? 'URL activated' : 'URL deactivated');
         } catch (err) {
             console.error('Error toggling status:', err);
+            toast.error('Failed to update status');
             fetchUrls();
         }
     };
@@ -148,6 +156,7 @@ const Dashboard = () => {
      */
     const copyUrl = (url: string) => {
         navigator.clipboard.writeText(url);
+        toast.success('Copied to clipboard!');
     };
 
     const shortUrlBase = import.meta.env.VITE_SHORT_URL_BASE || 'http://localhost:3000';

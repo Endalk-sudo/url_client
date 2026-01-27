@@ -21,6 +21,7 @@ import { Visibility, VisibilityOff } from '@mui/icons-material';
 import InputAdornment from '@mui/material/InputAdornment';
 import IconButton from '@mui/material/IconButton';
 import { useAuth } from '../contexts/AuthProvider';
+import { toast } from 'react-hot-toast';
 
 // Form data structure
 interface LoginFormData {
@@ -116,10 +117,12 @@ const Login = () => {
             const result = await login(formData.email, formData.password);
 
             if (result.success) {
-                console.log('Login successful');
+                toast.success('Welcome back!');
                 navigate('/dashboard');
             } else {
-                setApiError(result.msg || 'Login failed. Please try again.');
+                const errorMsg = result.msg || 'Login failed. Please try again.';
+                setApiError(errorMsg);
+                toast.error(errorMsg);
             }
         } catch (error) {
             setApiError('An unexpected error occurred. Please try again.');

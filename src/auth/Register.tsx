@@ -22,6 +22,7 @@ import { Visibility, VisibilityOff } from '@mui/icons-material';
 import InputAdornment from '@mui/material/InputAdornment';
 import IconButton from '@mui/material/IconButton';
 import { useAuth } from '../contexts/AuthProvider';
+import { toast } from 'react-hot-toast';
 
 // Form data structure
 interface FormDataType {
@@ -146,10 +147,12 @@ const Register = () => {
             );
 
             if (result.success) {
-                console.log('Registration successful');
+                toast.success('Account created successfully!');
                 navigate('/dashboard');
             } else {
-                setApiError(result.msg || 'Registration failed. Please try again.');
+                const errorMsg = result.msg || 'Registration failed. Please try again.';
+                setApiError(errorMsg);
+                toast.error(errorMsg);
             }
         } catch (error) {
             setApiError('An unexpected error occurred. Please try again.');
