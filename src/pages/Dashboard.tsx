@@ -17,7 +17,7 @@
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import UrlCard from '../components/UrlCard';
-import { useModal } from '../contexts/ModalProvider';
+import CreateModal from '../components/CreateModal';
 import { FiLink } from 'react-icons/fi';
 import { useEffect, useState, useCallback } from 'react';
 import api from '../services/api';
@@ -35,37 +35,25 @@ interface UrlType {
 }
 
 const Dashboard = () => {
-    // Modal context for create/edit operations
-    const { 
-        setIsModalOpen, 
-        setIsCreate, 
-        setIsEdit, 
-        setEditUrlId, 
-        setCurrentUrlData,
-        modalInput,
-        setModalInput,
-        isClicked,
-        setIsClicked,
-        setIsLoading,
-        isEditClicked,
-        setIsEditClicked,
-        editUrlId, // Use context instead of localStorage
-    } = useModal();
-    
-    // Local state for URL list and loading
+    // Local state for URL list and fetching
     const [urls, setUrls] = useState<UrlType[]>([]);
     const [isFetching, setIsFetching] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
+    // Modal state
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [isModalLoading, setIsModalLoading] = useState(false);
+    const [modalMode, setModalMode] = useState<'create' | 'edit'>('create');
+    const [editingUrlId, setEditingUrlId] = useState<number | null>(null);
+    const [modalInitialValue, setModalInitialValue] = useState('');
+
     /**
      * Fetch all URLs for the current user
-     * Called on mount and after any CRUD operation
      */
     const fetchUrls = useCallback(async () => {
         setIsFetching(true);
         setError(null);
         try {
-            // Note: Route is /url not /urls (matches backend)
             const response = await api.get('/url/');
             const { urls: urlData } = response.data;
             setUrls(urlData || []);
@@ -83,158 +71,100 @@ const Dashboard = () => {
     }, [fetchUrls]);
 
     /**
-     * CREATE URL Effect
-     * Triggers when isClicked flag is set by CreateModal
+     * Open modal for creating a new URL
      */
-    useEffect(() => {
-        if (isClicked && modalInput) {
-            const createShortUrl = async () => {
-                try {
-                    const response = await api.post('/url/create', { url: modalInput });
-                    console.log('URL created successfully:', response.data);
-                    
-                    // Close modal and reset state
-                    setIsModalOpen(false);
-                    setModalInput('');
-                    setIsCreate(false);
-                    
-                    // Refresh URL list
-                    fetchUrls();
-                } catch (err: any) {
-                    console.error('Error creating URL:', err.response?.data?.message || err.message);
-                    // TODO: Show error toast to user
-                } finally {
-                    setIsLoading(false);
-                    setIsClicked(false);
-                }
-            };
-            createShortUrl();
-        }
-    }, [isClicked, modalInput, fetchUrls, setIsModalOpen, setModalInput, setIsCreate, setIsLoading, setIsClicked]);
+    const handleOpenCreateModal = () => {
+        setModalMode('create');
+        setModalInitialValue('');
+        setEditingUrlId(null);
+        setIsModalOpen(true);
+    };
 
     /**
-     * UPDATE URL Effect
-     * Triggers when isEditClicked flag is set by CreateModal
-     * Uses editUrlId from context (not localStorage)
+     * Open modal for editing an existing URL
      */
-    useEffect(() => {
-        if (isEditClicked && modalInput && editUrlId) {
-            const updateShortUrl = async () => {
-                try {
-                    const response = await api.put(`/url/${editUrlId}`, { url: modalInput });
-                    console.log('URL updated successfully:', response.data);
-                    
-                    // Close modal and reset state
-                    setIsModalOpen(false);
-                    setModalInput('');
-                    setIsEdit(false);
-                    setEditUrlId(null);
-                    setCurrentUrlData(null);
-                    
-                    // Refresh URL list
-                    fetchUrls();
-                } catch (err: any) {
-                    console.error('Error updating URL:', err.response?.data?.message || err.message);
-                    // TODO: Show error toast to user
-                } finally {
-                    setIsLoading(false);
-                    setIsEditClicked(false);
-                }
-            };
-            updateShortUrl();
-        }
-    }, [isEditClicked, modalInput, editUrlId, fetchUrls, setIsModalOpen, setModalInput, setIsEdit, setEditUrlId, setCurrentUrlData, setIsLoading, setIsEditClicked]);
+    const handleOpenEditModal = (id: number, currentLongUrl: string) => {
+        setModalMode('edit');
+        setModalInitialValue(currentLongUrl);
+        setEditingUrlId(id);
+        setIsModalOpen(true);
+    };
 
     /**
-     * Delete a URL with confirmation
-     * Uses transaction on backend (deletes clicks first, then URL)
+     * Handle modal submission (Create or Update)
+     */
+    const handleModalSubmit = async (url: string) => {
+        setIsModalLoading(true);
+        try {
+            if (modalMode === 'create') {
+                await api.post('/url/create', { url });
+            } else if (modalMode === 'edit' && editingUrlId) {
+                await api.put(`/url/${editingUrlId}`, { url });
+            }
+            
+            // On success
+            setIsModalOpen(false);
+            fetchUrls();
+        } catch (err: any) {
+            console.error('Modal submission error:', err.response?.data?.message || err.message);
+            // TODO: Show error toast
+        } finally {
+            setIsModalLoading(false);
+        }
+    };
+
+    /**
+     * Delete a URL
      */
     const handleDeleteUrl = async (id: number) => {
-        if (!window.confirm('Are you sure you want to delete this URL? This action cannot be undone.')) {
-            return;
-        }
+        if (!window.confirm('Are you sure you want to delete this URL?')) return;
 
         try {
             await api.delete(`/url/${id}`);
-            // Optimistic UI update - remove from list immediately
             setUrls(urls.filter((url) => url.url_id !== id));
         } catch (err: any) {
             console.error('Error deleting URL:', err);
-            // Revert by refetching if delete failed
             fetchUrls();
         }
     };
 
     /**
-     * Open edit modal with URL data pre-filled
-     */
-    const editUrl = (id: number, currentLongUrl: string) => {
-        // Set modal to edit mode
-        setIsEdit(true);
-        setIsCreate(false);
-        
-        // Store URL data in context
-        setEditUrlId(id.toString());
-        setCurrentUrlData({ url_id: id, original_url: currentLongUrl, short_code: '' });
-        
-        // Pre-fill input with current URL
-        setModalInput(currentLongUrl);
-        
-        // Open modal
-        setIsModalOpen(true);
-    };
-
-    /**
-     * Toggle URL active status
-     * Inactive URLs will return 404 when accessed
+     * Toggle URL status
      */
     const activateUrl = async (id: number, currentStatus: boolean) => {
         const newStatus = !currentStatus;
-        
-        // Optimistic update
-        setUrls(urls.map((u) => 
-            u.url_id === id ? { ...u, is_active: newStatus } : u
-        ));
+        setUrls(urls.map((u) => u.url_id === id ? { ...u, is_active: newStatus } : u));
         
         try {
             await api.put(`/url/${id}/activate`, { isActive: newStatus });
         } catch (err) {
             console.error('Error toggling status:', err);
-            // Revert optimistic update
-            setUrls(urls.map((u) => 
-                u.url_id === id ? { ...u, is_active: currentStatus } : u
-            ));
+            fetchUrls();
         }
     };
 
     /**
-     * Copy URL to clipboard
-     * Navigator clipboard API for modern browsers
+     * Copy to clipboard
      */
     const copyUrl = (url: string) => {
         navigator.clipboard.writeText(url);
-        console.log('Copied to clipboard:', url);
-        // TODO: Show toast notification
     };
 
-    /**
-     * Open create modal
-     */
-    const handleOpenCreateModal = () => {
-        setIsCreate(true);
-        setIsEdit(false);
-        setModalInput('');
-        setEditUrlId(null);
-        setCurrentUrlData(null);
-        setIsModalOpen(true);
-    };
-
-    // Base URL for short links (from env or default)
     const shortUrlBase = import.meta.env.VITE_SHORT_URL_BASE || 'http://localhost:3000';
 
     return (
         <main className="px-4 py-8 max-w-7xl mx-auto">
-            {/* Hero Section - Create URL CTA */}
+            {/* Modal - Rendered locally in Dashboard now */}
+            <CreateModal 
+                isOpen={isModalOpen}
+                onClose={() => setIsModalOpen(false)}
+                onSubmit={handleModalSubmit}
+                isLoading={isModalLoading}
+                initialValue={modalInitialValue}
+                title={modalMode === 'create' ? 'Create Short URL' : 'Edit URL'}
+                buttonText={modalMode === 'create' ? 'Create Short URL' : 'Update URL'}
+            />
+
             <section className="max-w-4xl mx-auto mt-8 p-6 sm:p-8 bg-gradient-to-r from-blue-400 to-purple-50 text-white rounded-2xl shadow-xl flex flex-col items-center justify-center gap-6">
                 <FiLink className="text-6xl" />
                 <h1 className="text-3xl font-bold text-center">Create Short URL</h1>
@@ -248,29 +178,23 @@ const Dashboard = () => {
                 </Button>
             </section>
 
-            {/* URL List Section */}
             <section className="mt-10">
                 <h2 className="text-2xl font-semibold mb-6 text-gray-800">Your Shortened URLs</h2>
                 
-                {/* Loading State */}
                 {isFetching && (
                     <div className="flex justify-center items-center py-12">
                         <CircularProgress />
-                        <span className="ml-3 text-gray-600">Loading your URLs...</span>
+                        <span className="ml-3 text-gray-600">Loading...</span>
                     </div>
                 )}
                 
-                {/* Error State */}
                 {error && !isFetching && (
                     <div className="text-center py-8">
                         <p className="text-red-600 mb-4">{error}</p>
-                        <Button variant="outlined" onClick={fetchUrls}>
-                            Try Again
-                        </Button>
+                        <Button variant="outlined" onClick={fetchUrls}>Try Again</Button>
                     </div>
                 )}
                 
-                {/* URL Cards Grid */}
                 {!isFetching && !error && (
                     <div className="grid grid-cols-1 gap-6">
                         {urls.length > 0 ? (
@@ -287,7 +211,7 @@ const Dashboard = () => {
                                     activateUrl={activateUrl}
                                     copyUrl={copyUrl}
                                     deleteUrl={handleDeleteUrl}
-                                    editUrl={editUrl}
+                                    editUrl={handleOpenEditModal}
                                 />
                             ))
                         ) : (

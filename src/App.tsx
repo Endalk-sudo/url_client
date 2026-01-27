@@ -19,8 +19,6 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import Home from './pages/Home';
 import Dashboard from './pages/Dashboard';
 import Navbar from './components/Navbar';
-import CreateModal from './components/CreateModal';
-import { useModal } from './contexts/ModalProvider';
 import Login from './auth/Login';
 import Register from './auth/Register';
 import { useAuth } from './contexts/AuthProvider';
@@ -79,9 +77,6 @@ const PublicRoute = ({ children }: { children: React.ReactNode }) => {
  * Sets up the application layout and routing
  */
 const App = () => {
-    // Get modal state to conditionally render modal
-    const { isModalOpen } = useModal();
-
     return (
         <main className="min-h-screen bg-slate-50 text-slate-900 font-sans">
             {/* Main content container with max width */}
@@ -127,9 +122,6 @@ const App = () => {
                     {/* Catch-all: Redirect unknown routes to home */}
                     <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
-
-                {/* Global modal for URL create/edit */}
-                {isModalOpen && <CreateModal />}
             </section>
         </main>
     );

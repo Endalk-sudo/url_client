@@ -15,7 +15,6 @@ import { createRoot } from 'react-dom/client';
 import './index.css';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App.tsx';
-import ModalProvider from './contexts/ModalProvider.tsx';
 import AuthProvider from './contexts/AuthProvider.tsx';
 
 // Get the root element and render the app
@@ -28,13 +27,10 @@ if (!rootElement) {
 createRoot(rootElement).render(
     // AuthProvider: Provides user, auth methods, and token management
     <AuthProvider>
-        {/* ModalProvider: Provides modal state for URL operations */}
-        <ModalProvider>
-            {/* BrowserRouter: Enables client-side routing */}
-            <BrowserRouter>
-                {/* App: Main application with routes and layout */}
-                <App />
-            </BrowserRouter>
-        </ModalProvider>
+        {/* BrowserRouter: Enables client-side routing */}
+        <BrowserRouter>
+            {/* App: Main application with routes and layout */}
+            <App />
+        </BrowserRouter>
     </AuthProvider>,
 );
