@@ -1,15 +1,15 @@
 /**
  * App.tsx
- * 
+ *
  * Root component for the URL shortener application.
  * Sets up routing, protected routes, and global components.
- * 
+ *
  * Route Structure:
  * - / (Home)           - Landing page (public)
  * - /login             - Login page (public, redirects if authenticated)
  * - /register          - Register page (public, redirects if authenticated)
  * - /dashboard         - Dashboard (protected, requires authentication)
- * 
+ *
  * Components:
  * - Navbar             - Global navigation (always visible)
  * - CreateModal        - URL create/edit modal (conditionally rendered)
@@ -27,7 +27,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 
 /**
  * ProtectedRoute Component
- * 
+ *
  * Wraps routes that require authentication.
  * Shows loading spinner while checking auth state.
  * Redirects to login if user is not authenticated.
@@ -56,7 +56,7 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
 
 /**
  * PublicRoute Component
- * 
+ *
  * Wraps public routes like login/register.
  * Redirects authenticated users away from these pages
  * to prevent accessing login when already logged in.
@@ -87,7 +87,7 @@ const App = () => {
 
                 {/* Route definitions */}
                 <Routes>
-                    {/* Public: Landing page */}
+                    {/* Public: Landing page - renders immediately without waiting for auth */}
                     <Route path="/" element={<Home />} />
 
                     {/* Protected: Dashboard (requires auth) */}
@@ -120,12 +120,12 @@ const App = () => {
                         }
                     />
 
-                {/* Catch-all: Redirect unknown routes to home */}
-                <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-            <Toaster position="top-right" reverseOrder={false} />
-        </section>
-    </main>
+                    {/* Catch-all: Redirect unknown routes to home */}
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+                <Toaster position="top-right" reverseOrder={false} />
+            </section>
+        </main>
     );
 };
 

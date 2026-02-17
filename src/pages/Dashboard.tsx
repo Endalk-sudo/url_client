@@ -1,75 +1,49 @@
 /**
  * Dashboard.tsx
- * 
+ *
  * Main dashboard page for authenticated users.
  * Displays all shortened URLs and provides CRUD operations.
- * 
+ *
  * Features:
- * - List all user's shortened URLs
+ * - List all user's shortened URLs with pagination
  * - Create new short URLs (via modal)
  * - Edit existing URLs (via modal)
  * - Delete URLs with confirmation
- * - Activate/Deactivate URLs
+ * - Activate/Deactivate URLs with optimistic updates
  * - Copy short URL to clipboard
  * - Click count tracking display
  */
 
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
+import Pagination from '@mui/material/Pagination';
 import UrlCard from '../components/UrlCard';
 import CreateModal from '../components/CreateModal';
 import { FiLink } from 'react-icons/fi';
-import { useEffect, useState, useCallback } from 'react';
+import { useState } from 'react';
+import { useUrls, useCreateUrl, useUpdateUrl, useDeleteUrl, useToggleUrlStatus } from '../hooks/useUrls';
 import toast from 'react-hot-toast';
-import api from '../services/api';
-
-// Type definition for URL data from backend
-interface UrlType {
-    url_id: number;
-    user_id: string;
-    original_url: string;
-    short_code: string;
-    created_at: string;
-    expires_at: string | null;
-    click_count: string; // Comes as string from PostgreSQL BIGINT
-    is_active: boolean;
-}
 
 const Dashboard = () => {
-    // Local state for URL list and fetching
-    const [urls, setUrls] = useState<UrlType[]>([]);
-    const [isFetching, setIsFetching] = useState(true);
-    const [error, setError] = useState<string | null>(null);
+    // Pagination state
+    const [page, setPage] = useState(1);
+    const limit = 20;
+
+    // React Query hooks
+    const { data, isLoading, error, refetch } = useUrls(page, limit);
+    const createUrlMutation = useCreateUrl();
+    const updateUrlMutation = useUpdateUrl();
+    const deleteUrlMutation = useDeleteUrl();
+    const toggleStatusMutation = useToggleUrlStatus();
 
     // Modal state
     const [isModalOpen, setIsModalOpen] = useState(false);
-    const [isModalLoading, setIsModalLoading] = useState(false);
     const [modalMode, setModalMode] = useState<'create' | 'edit'>('create');
     const [editingUrlId, setEditingUrlId] = useState<number | null>(null);
     const [modalInitialValue, setModalInitialValue] = useState('');
 
-    /**
-     * Fetch all URLs for the current user
-     */
-    const fetchUrls = useCallback(async () => {
-        setIsFetching(true);
-        setError(null);
-        try {
-            const response = await api.get('/url/');
-            const { urls: urlData } = response.data;
-            setUrls(urlData || []);
-        } catch (err: any) {
-            console.error('Error fetching URLs:', err);
-            setError(err.response?.data?.message || 'Failed to fetch URLs');
-        } finally {
-            setIsFetching(false);
-        }
-    }, []);
-
-    // Fetch URLs on component mount
-    useEffect(() => {
-        fetchUrls();
-    }, [fetchUrls]);
+    const urls = data?.urls || [];
+    const pagination = data?.pagination;
 
     /**
      * Open modal for creating a new URL
@@ -95,26 +69,12 @@ const Dashboard = () => {
      * Handle modal submission (Create or Update)
      */
     const handleModalSubmit = async (url: string) => {
-        setIsModalLoading(true);
-        try {
-            if (modalMode === 'create') {
-                await api.post('/url/create', { url });
-                toast.success('Short URL created!');
-            } else if (modalMode === 'edit' && editingUrlId) {
-                await api.put(`/url/${editingUrlId}`, { url });
-                toast.success('URL updated!');
-            }
-            
-            // On success
-            setIsModalOpen(false);
-            fetchUrls();
-        } catch (err: any) {
-            const errorMsg = err.response?.data?.message || err.message;
-            console.error('Modal submission error:', errorMsg);
-            toast.error(errorMsg);
-        } finally {
-            setIsModalLoading(false);
+        if (modalMode === 'create') {
+            await createUrlMutation.mutateAsync(url);
+        } else if (modalMode === 'edit' && editingUrlId) {
+            await updateUrlMutation.mutateAsync({ id: editingUrlId, url });
         }
+        setIsModalOpen(false);
     };
 
     /**
@@ -122,33 +82,15 @@ const Dashboard = () => {
      */
     const handleDeleteUrl = async (id: number) => {
         if (!window.confirm('Are you sure you want to delete this URL?')) return;
-
-        try {
-            await api.delete(`/url/${id}`);
-            setUrls(urls.filter((url) => url.url_id !== id));
-            toast.success('URL deleted');
-        } catch (err: any) {
-            console.error('Error deleting URL:', err);
-            toast.error('Failed to delete URL');
-            fetchUrls();
-        }
+        await deleteUrlMutation.mutateAsync(id);
     };
 
     /**
-     * Toggle URL status
+     * Toggle URL status with optimistic update
      */
-    const activateUrl = async (id: number, currentStatus: boolean) => {
+    const handleActivateUrl = async (id: number, currentStatus: boolean) => {
         const newStatus = !currentStatus;
-        setUrls(urls.map((u) => u.url_id === id ? { ...u, is_active: newStatus } : u));
-        
-        try {
-            await api.put(`/url/${id}/activate`, { isActive: newStatus });
-            toast.success(newStatus ? 'URL activated' : 'URL deactivated');
-        } catch (err) {
-            console.error('Error toggling status:', err);
-            toast.error('Failed to update status');
-            fetchUrls();
-        }
+        await toggleStatusMutation.mutateAsync({ id, isActive: newStatus });
     };
 
     /**
@@ -159,12 +101,20 @@ const Dashboard = () => {
         toast.success('Copied to clipboard!');
     };
 
+    /**
+     * Handle page change
+     */
+    const handlePageChange = (_: React.ChangeEvent<unknown>, value: number) => {
+        setPage(value);
+    };
+
     const shortUrlBase = import.meta.env.VITE_SHORT_URL_BASE || 'http://localhost:3000';
+    const isModalLoading = createUrlMutation.isPending || updateUrlMutation.isPending;
 
     return (
         <main className="px-4 py-8 max-w-7xl mx-auto">
-            {/* Modal - Rendered locally in Dashboard now */}
-            <CreateModal 
+            {/* Modal */}
+            <CreateModal
                 isOpen={isModalOpen}
                 onClose={() => setIsModalOpen(false)}
                 onSubmit={handleModalSubmit}
@@ -189,47 +139,72 @@ const Dashboard = () => {
 
             <section className="mt-10">
                 <h2 className="text-2xl font-semibold mb-6 text-gray-800">Your Shortened URLs</h2>
-                
-                {isFetching && (
+
+                {isLoading && (
                     <div className="flex justify-center items-center py-12">
                         <CircularProgress />
                         <span className="ml-3 text-gray-600">Loading...</span>
                     </div>
                 )}
-                
-                {error && !isFetching && (
+
+                {error && !isLoading && (
                     <div className="text-center py-8">
-                        <p className="text-red-600 mb-4">{error}</p>
-                        <Button variant="outlined" onClick={fetchUrls}>Try Again</Button>
+                        <p className="text-red-600 mb-4">{error.message || 'Failed to fetch URLs'}</p>
+                        <Button variant="outlined" onClick={() => refetch()}>
+                            Try Again
+                        </Button>
                     </div>
                 )}
-                
-                {!isFetching && !error && (
-                    <div className="grid grid-cols-1 gap-6">
-                        {urls.length > 0 ? (
-                            urls.map((url) => (
-                                <UrlCard
-                                    key={url.url_id}
-                                    urlId={url.url_id}
-                                    shortCode={url.short_code}
-                                    shortUrl={`${shortUrlBase}/${url.short_code}`}
-                                    longUrl={url.original_url}
-                                    clicks={parseInt(url.click_count, 10)}
-                                    createdAt={url.created_at}
-                                    isActive={url.is_active}
-                                    activateUrl={activateUrl}
-                                    copyUrl={copyUrl}
-                                    deleteUrl={handleDeleteUrl}
-                                    editUrl={handleOpenEditModal}
+
+                {!isLoading && !error && (
+                    <>
+                        <div className="grid grid-cols-1 gap-6">
+                            {urls.length > 0 ? (
+                                urls.map((url) => (
+                                    <UrlCard
+                                        key={url.url_id}
+                                        urlId={url.url_id}
+                                        shortCode={url.short_code}
+                                        shortUrl={`${shortUrlBase}/${url.short_code}`}
+                                        longUrl={url.original_url}
+                                        clicks={parseInt(url.click_count, 10)}
+                                        createdAt={url.created_at}
+                                        isActive={url.is_active}
+                                        activateUrl={handleActivateUrl}
+                                        copyUrl={copyUrl}
+                                        deleteUrl={handleDeleteUrl}
+                                        editUrl={handleOpenEditModal}
+                                    />
+                                ))
+                            ) : (
+                                <div className="text-center py-12 bg-gray-50 rounded-xl">
+                                    <FiLink className="text-4xl mx-auto mb-4 text-gray-400" />
+                                    <p className="text-gray-500 text-lg">No URLs yet. Create your first one!</p>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Pagination */}
+                        {pagination && pagination.totalPages > 1 && (
+                            <div className="flex justify-center mt-8">
+                                <Pagination
+                                    count={pagination.totalPages}
+                                    page={page}
+                                    onChange={handlePageChange}
+                                    color="primary"
+                                    showFirstButton
+                                    showLastButton
                                 />
-                            ))
-                        ) : (
-                            <div className="text-center py-12 bg-gray-50 rounded-xl">
-                                <FiLink className="text-4xl mx-auto mb-4 text-gray-400" />
-                                <p className="text-gray-500 text-lg">No URLs yet. Create your first one!</p>
                             </div>
                         )}
-                    </div>
+
+                        {/* Results info */}
+                        {pagination && (
+                            <p className="text-center text-gray-500 mt-4 text-sm">
+                                Showing {urls.length} of {pagination.totalCount} URLs
+                            </p>
+                        )}
+                    </>
                 )}
             </section>
         </main>
